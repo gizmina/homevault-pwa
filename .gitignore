@@ -7,6 +7,14 @@ uploads/
 safety_backups/
 *.zip
 
+# Lokale Umgebungsvariablen, Secrets & Schlüssel
+.env
+.env.*
+*.bak
+*.pem
+*.key
+node_modules/
+
 # OS-Metadaten
 .DS_Store
 Thumbs.db
