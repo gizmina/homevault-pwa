@@ -50,11 +50,31 @@ window.HVCsvImporter = (() => {
 
   const PDF_NOISE_LINES = [
     'alter saldo', 'neuer saldo', 'anfangssaldo', 'endsaldo', 'zwischensumme',
-    'kontostand', 'übertrag', 'uebertrag', 'seite ', 'iban ', 'bic ',
+    'kontostand', 'übertrag', 'uebertrag', 'seite ',
+    'kontoinhaber', 'anschrift',
+    'überziehung', 'ueberziehung', 'dispositionskredit', 'eingeräumte kontoüberziehung',
+    'freistellungsauftrag', 'sparer-pauschbetrag', 'freistellung',
     'buchung / verwendungszweck', 'buchungstag', 'valuta', 'betrag (eur)',
     'umsatzübersicht', 'kontoauszug', 'girokonto', 'auszugsnummer', 'kundennummer',
     'zahlung dankend erhalten', 'summe der', 'gesamtsumme', 'sollzinsen', 'habenzinsen'
   ];
+
+  const HEADER_ONLY_LINE_RE = /^\s*(?:iban|bic|depotnummer|depot-?nr\.?|kontonummer|konto-?nr\.?|kontoinhaber|anschrift|auszugsnummer)\b/i;
+
+  const SENSITIVE_META_RE = /\b(?:IBAN\s*[:#]?\s*[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?|BIC\s*[:#]?\s*[A-Z0-9]{8,11}|(?:Konto|Depot)(?:nummer|-?Nr\.?)\s*[:#]?\s*[A-Z0-9\-]{5,24}|[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7})\b/gi;
+
+  function isNoiseOrMetaLine(text) {
+    const s = String(text || '');
+    const lower = s.toLowerCase();
+    return HEADER_ONLY_LINE_RE.test(s) || PDF_NOISE_LINES.some((n) => lower.includes(n));
+  }
+
+  function stripSensitiveAccountMeta(text) {
+    return String(text || '')
+      .replace(SENSITIVE_META_RE, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
 
   function normalizeIsin(rawIsin) {
     if (!rawIsin) return null;
@@ -345,6 +365,11 @@ window.HVCsvImporter = (() => {
   }
 
   function enrichTransaction(date, rawMerchant, rawPurpose, amount) {
+    if (isNoiseOrMetaLine(rawMerchant) || isNoiseOrMetaLine(rawPurpose)) {
+      // Wertpapierzeilen mit ISIN nicht versehentlich über Rauschwörter verwerfen
+      const hasIsin = /\bISIN\s*[:#]?\s*[A-Z]{2}[A-Z0-9]{10}\b/i.test(`${rawMerchant} ${rawPurpose}`);
+      if (!hasIsin) return null;
+    }
     const sec = extractSecurityMetadata(rawMerchant, rawPurpose);
     if (sec && sec.skip) return null;
     if (sec && sec.isSecurity) {
@@ -357,16 +382,17 @@ window.HVCsvImporter = (() => {
         isin: sec.isin,
         isSecurity: true,
         groupKey: sec.groupKey,
-        purpose: rawPurpose,
+        purpose: stripSensitiveAccountMeta(rawPurpose),
         amount
       };
     }
-    const cleanMerchant = normalizeMerchant(rawMerchant) || normalizeMerchant(rawPurpose.slice(0, 50));
+    const cleanPurpose = stripSensitiveAccountMeta(rawPurpose);
+    const cleanMerchant = normalizeMerchant(stripSensitiveAccountMeta(rawMerchant)) || normalizeMerchant(cleanPurpose.slice(0, 50));
     if (!cleanMerchant || cleanMerchant.length < 2) return null;
     return {
       date,
       merchant: cleanMerchant,
-      purpose: rawPurpose,
+      purpose: cleanPurpose,
       amount
     };
   }
