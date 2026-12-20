@@ -3,9 +3,9 @@ window.HVCsvImporter = (() => {
   'use strict';
 
   const CATEGORY_RULES = [
-    { cat: 'Wohnen & Miete', kws: ['miete', 'wohnungsgenossenschaft', 'stadtwerke', 'strom', 'gas', 'wasser', 'vattenfall', 'e.on', 'eon', 'enbw', 'rundfunk', 'gez', 'hausverwaltung', 'heizung'] },
-    { cat: 'Internet & Mobilfunk', kws: ['telekom', 'vodafone', 'o2', 'telefonica', '1&1', 'congstar', 'freenet', 'pyur', 'm-net', 'starlink', 'fraenk', 'sim.de', 'aldi talk'] },
-    { cat: 'Versicherung', kws: ['versicherung', 'allianz', 'huk', 'ergo', 'axa', 'debeka', 'devk', 'signal iduna', 'r+v', 'gothaer', 'zurich', 'generali', 'barmenia', 'hansemerkur', 'haftpflicht', 'hausrat', 'rechtsschutz', 'krankenkasse', 'tk ', 'techniker', 'aok', 'barmer'] },
+    { cat: 'Wohnen & Miete', kws: ['miete', 'wohnungsgenossenschaft', 'stadtwerke', 'strom', 'gas', 'wasser', 'vattenfall', 'e.on', 'eon', 'enbw', 'rundfunk', 'gez', 'hausverwaltung', 'heizung', 'fernwärme', 'fernwaerme', 'müll', 'muell', 'abfall', 'entwässerung', 'entwaesserung'] },
+    { cat: 'Internet & Mobilfunk', kws: ['telekom', 'vodafone', 'o2', 'telefonica', '1&1', 'congstar', 'freenet', 'pyur', 'm-net', 'starlink', 'fraenk', 'sim.de', 'aldi talk', 'mobilfunk', 'glasfaser', 'festnetz', 'dsl'] },
+    { cat: 'Versicherung', kws: ['versicherung', 'allianz', 'huk', 'ergo', 'axa', 'debeka', 'devk', 'signal iduna', 'r+v', 'gothaer', 'zurich', 'generali', 'barmenia', 'hansemerkur', 'haftpflicht', 'hausrat', 'rechtsschutz', 'berufsunfähigkeit', 'berufsunfaehigkeit', 'bu-vorsorge', 'zahnzusatz', 'krankenkasse', 'tk ', 'techniker', 'aok', 'barmer'] },
     { cat: 'KFZ & Mobilität', kws: ['adac', 'bahn', 'deutschlandticket', 'db vertrieb', 'leasing', 'kfz', 'finanzamt', 'zoll', 'parken', 'tank', 'vag', 'mvg', 'bvg', 'sixt', 'miles'] },
     { cat: 'Bank & Finanzen', kws: ['ing-diba', 'ing etf', 'dkb', 'sparkasse', 'volksbank', 'commerzbank', 'deutsche bank', 'amex', 'american express', 'trade republic', 'scalable', 'etf', 'wertpapier', 'sparplan', 'depot', 'degussa', 'flexgold', 'kredit', 'darlehen', 'kontoführung', 'isin'] }
   ];
@@ -114,6 +114,15 @@ window.HVCsvImporter = (() => {
     let isin = isinMatch ? normalizeIsin(isinMatch[1]) : null;
     let fundSnippet = isinMatch && isinMatch[2] ? isinMatch[2] : '';
 
+    // ISIN ohne vorangestelltes "ISIN" (z. B. "ETF Sparplan MSCI World IE00B4L5Y983"), Fondsname steht davor
+    if (!isinMatch) {
+      const bareIsinMatch = String(purpose || '').match(/^(.*?)\b([A-Z]{2}[A-Z0-9]{9}\d)\b/);
+      if (bareIsinMatch) {
+        isin = normalizeIsin(bareIsinMatch[2]);
+        fundSnippet = bareIsinMatch[1].replace(/\bwertpapierkauf\b/i, '');
+      }
+    }
+
     // Rauschen am Ende der Fondsbezeichnung entfernen (Referenz, Depot, Kurse, Zahlenblöcke)
     fundSnippet = fundSnippet
       .replace(/\b(?:Referenz|Ref\.?|Depot|WP-?Abrechnung|Ausführung|Kurs|Stück|Order|Mandat)\b.*$/i, '')
@@ -136,10 +145,10 @@ window.HVCsvImporter = (() => {
       };
     }
 
-    // 2. Treffer über bekannte Fondsbezeichnung (auch falls ISIN im OCR abgeschnitten war)
+    // 2. Treffer über bekannte Fondsbezeichnung (nur falls ISIN im OCR abgeschnitten war)
     for (const rule of KNOWN_ETF_BY_NAME) {
-      if (rule.match.test(combined)) {
-        const finalIsin = isin || rule.isin;
+      if (!isin && rule.match.test(combined)) {
+        const finalIsin = rule.isin;
         const label = KNOWN_ETF_BY_ISIN[finalIsin] || rule.label;
         return {
           isSecurity: true,
@@ -191,7 +200,7 @@ window.HVCsvImporter = (() => {
   function guessCategory(merchant, purpose) {
     const hay = `${merchant} ${purpose}`.toLowerCase();
     for (const rule of CATEGORY_RULES) {
-      if (rule.kws.some((kw) => hay.includes(kw))) return rule.cat;
+      if (rule.kws.some((kw) => window.HVSchema.hasKeywordAtWordStart(hay, kw))) return rule.cat;
     }
     return 'Abos & Sonstiges';
   }
@@ -224,8 +233,17 @@ window.HVCsvImporter = (() => {
     return s;
   }
 
+  // Zeitraumangaben (01/2026, Q1/2026, H2/2026, Quartal 3/2026, 2026) entfernen, damit Monatsbuchungen eine Gruppe bilden
+  function stripPeriodTokens(text) {
+    return String(text || '')
+      .replace(/\b(?:quartal\s*[1-4]|q[1-4]|h[12]|\d{1,2})\s*\/\s*(?:20)?\d{2}\b/gi, '')
+      .replace(/\b20\d{2}\b/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
   function merchantKey(name) {
-    return String(name || '')
+    return stripPeriodTokens(name)
       .toLowerCase()
       .replace(/[^a-z0-9äöüß]+/g, ' ')
       .trim()
@@ -275,8 +293,16 @@ window.HVCsvImporter = (() => {
     return null;
   }
 
-  function inferBillingCycle(sortedIsoDates) {
-    if (!sortedIsoDates || sortedIsoDates.length < 2) return 'monthly';
+  function inferBillingCycleFromText(text) {
+    const lower = String(text || '').toLowerCase();
+    if (/\bh[12]\s*\/|halbj/.test(lower)) return 'half_yearly';
+    if (/\bq[1-4]\s*\/|quartal|vierteljähr|vierteljaehr/.test(lower)) return 'quarterly';
+    if (/jahres|jährlich|jaehrlich/.test(lower)) return 'yearly';
+    return null;
+  }
+
+  function inferBillingCycle(sortedIsoDates, hintText, singleBookingFallback = 'monthly') {
+    if (!sortedIsoDates || sortedIsoDates.length < 2) return inferBillingCycleFromText(hintText) || singleBookingFallback;
     const diffs = [];
     for (let i = 1; i < sortedIsoDates.length; i++) {
       const d1 = new Date(`${sortedIsoDates[i - 1]}T00:00:00`);
@@ -290,6 +316,7 @@ window.HVCsvImporter = (() => {
     if (median >= 13 && median <= 15) return 'biweekly';
     if (median >= 24 && median <= 38) return 'monthly';
     if (median >= 75 && median <= 105) return 'quarterly';
+    if (median >= 150 && median <= 210) return 'half_yearly';
     if (median >= 330 && median <= 400) return 'yearly';
     return 'monthly';
   }
@@ -310,12 +337,14 @@ window.HVCsvImporter = (() => {
           costTypeOverride: tx.costTypeOverride || null,
           contractNumber: tx.isin || null,
           isSecurity: !!tx.isSecurity,
+          isCardPayment: true,
           purposes: new Set(),
           dates: [],
           amounts: []
         });
       }
       const g = groups.get(key);
+      if (!tx.isCardPayment) g.isCardPayment = false;
       if (tx.purpose) g.purposes.add(tx.purpose);
       if (tx.date) g.dates.push(tx.date);
       g.amounts.push(tx.amount);
@@ -335,13 +364,15 @@ window.HVCsvImporter = (() => {
       const minAmt = Math.min(...g.amounts);
       const maxAmt = Math.max(...g.amounts);
       const isVariable = maxAmt - minAmt > Math.max(2.0, avgAmount * 0.08);
-      const cycle = inferBillingCycle(uniqueDates);
+      // Nur eine Buchung in einem mehrmonatigen Auszug kann nicht monatlich sein
+      const cycle = inferBillingCycle(uniqueDates, samplePurpose, isSingleMonthStatement ? 'monthly' : 'yearly');
       const category = g.categoryOverride || guessCategory(g.merchant, samplePurpose);
       const costType = g.costTypeOverride || window.HVSchema.detectInvestmentCostType(g.merchant, samplePurpose, '');
 
+      const titlePurpose = stripPeriodTokens(normalizeMerchant(samplePurpose));
       const title = g.titleOverride
-        || (samplePurpose && samplePurpose.toLowerCase() !== g.merchant.toLowerCase()
-          ? `${g.merchant} (${samplePurpose.slice(0, 45)})`
+        || (titlePurpose && titlePurpose.toLowerCase() !== g.merchant.toLowerCase()
+          ? `${g.merchant} (${titlePurpose.slice(0, 45)})`
           : g.merchant);
 
       candidates.push({
@@ -356,7 +387,8 @@ window.HVCsvImporter = (() => {
         is_variable: isVariable,
         occurrences: count,
         last_date: uniqueDates.length ? uniqueDates[uniqueDates.length - 1] : null,
-        selected: g.isSecurity || count >= 2 || isKnownRecurring
+        // Reine Kartenzahlungen (Einkäufe) nur anzeigen, nicht vorauswählen
+        selected: g.isSecurity || ((count >= 2 || isKnownRecurring) && !g.isCardPayment)
       });
     }
 
@@ -393,6 +425,7 @@ window.HVCsvImporter = (() => {
       date,
       merchant: cleanMerchant,
       purpose: cleanPurpose,
+      isCardPayment: /\b(?:kartenzahlung|girocard|kartenumsatz)\b/i.test(cleanPurpose),
       amount
     };
   }
@@ -438,8 +471,9 @@ window.HVCsvImporter = (() => {
     const colHaben = findCol(headers, ['haben', 'einnahme', 'gutschrift']);
     const colSollHabenFlag = findCol(headers, ['soll/haben', 's/h']);
     const colMerchant = findCol(headers, [
-      'auftraggeber/empfänger', 'begünstigter/zahlungspflichtiger', 'empfänger',
-      'auftraggeber', 'begünstigter', 'name', 'beschreibung', 'description'
+      'auftraggeber/empfänger', 'auftraggeber/empfaenger', 'begünstigter/zahlungspflichtiger',
+      'beguenstigter/zahlungspflichtiger', 'empfänger', 'empfaenger',
+      'auftraggeber', 'begünstigter', 'beguenstigter', 'name', 'beschreibung', 'description'
     ]);
     const colPurpose = findCol(headers, ['verwendungszweck', 'buchungstext', 'typ', 'artikelbezeichnung', 'beschreibung', 'description']);
     const colBookingText = findCol(headers, ['buchungstext', 'typ', 'type']);

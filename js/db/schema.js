@@ -11,12 +11,13 @@ window.HVSchema = (() => {
     'Abos & Sonstiges'
   ];
 
-  const BILLING_CYCLES = ['monthly', 'biweekly', 'quarterly', 'yearly', 'one_time'];
+  const BILLING_CYCLES = ['monthly', 'biweekly', 'quarterly', 'half_yearly', 'yearly', 'one_time'];
 
   const BILLING_CYCLE_LABELS = {
     monthly: 'monatlich',
     biweekly: 'Alle 2 Wochen',
     quarterly: 'vierteljährlich',
+    half_yearly: 'halbjährlich',
     yearly: 'jährlich',
     one_time: 'einmalig'
   };
@@ -172,6 +173,7 @@ window.HVSchema = (() => {
     if (billingCycle === 'monthly') return Math.round(amount * 100) / 100;
     if (billingCycle === 'biweekly') return Math.round(((amount * 26) / 12) * 100) / 100;
     if (billingCycle === 'quarterly') return Math.round((amount / 3) * 100) / 100;
+    if (billingCycle === 'half_yearly') return Math.round((amount / 6) * 100) / 100;
     if (billingCycle === 'yearly') return Math.round((amount / 12) * 100) / 100;
     return 0;
   }
@@ -194,9 +196,21 @@ window.HVSchema = (() => {
     return null;
   }
 
+  // Kurze Kürzel nur am Wortanfang werten (verhindert z. B. "etf" in "Netflix"),
+  // längere Begriffe auch in Komposita (z. B. "versicherung" in "Zahnzusatzversicherung")
+  function hasKeywordAtWordStart(hay, kw) {
+    if (kw.length > 4) return hay.includes(kw);
+    let idx = hay.indexOf(kw);
+    while (idx !== -1) {
+      if (idx === 0 || !/[a-z0-9äöüß]/.test(hay[idx - 1])) return true;
+      idx = hay.indexOf(kw, idx + 1);
+    }
+    return false;
+  }
+
   function detectInvestmentCostType(providerName, title, notes) {
     const haystack = [providerName, title, notes].filter(Boolean).join(' ').toLowerCase();
-    return INVESTMENT_KEYWORDS.some((kw) => haystack.includes(kw)) ? 'investment' : 'expense';
+    return INVESTMENT_KEYWORDS.some((kw) => hasKeywordAtWordStart(haystack, kw)) ? 'investment' : 'expense';
   }
 
   function parseGermanFloat(value) {
@@ -293,6 +307,7 @@ window.HVSchema = (() => {
     calculateMonthlyEquivalent,
     calculateNextCancellationDeadline,
     detectInvestmentCostType,
+    hasKeywordAtWordStart,
     parseGermanFloat,
     formatGermanDecimal,
     formatEur,
