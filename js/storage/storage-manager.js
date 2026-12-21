@@ -109,7 +109,15 @@ window.HVStorageManager = (() => {
 
     if (supportsOPFS()) {
       mode = 'opfs';
-      const opfsRoot = await navigator.storage.getDirectory();
+      let opfsRoot;
+      try {
+        opfsRoot = await navigator.storage.getDirectory();
+      } catch (err) {
+        if (err && err.name === 'SecurityError') {
+          throw new Error('Der Browser erlaubt dieser Seite keinen Speicher (z. B. privates Fenster oder Datenschutz-Einstellungen). Bitte die App in einem normalen Fenster öffnen oder Chrome bzw. Edge verwenden.');
+        }
+        throw err;
+      }
       rootHandle = await opfsRoot.getDirectoryHandle('homevault', { create: true });
       await rootHandle.getDirectoryHandle(UPLOADS_DIR, { create: true });
       const hasDb = await fileExists(rootHandle, DB_FILENAME);

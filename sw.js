@@ -1,5 +1,5 @@
 /* HomeVault PWA – Offline-First Service Worker (Zero CDN, Relative Subpath Ready) */
-const CACHE_NAME = 'homevault-pwa-v6.1.1';
+const CACHE_NAME = 'homevault-pwa-v6.1.2';
 
 const PRECACHE_URLS = [
   './',
@@ -43,7 +43,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key.startsWith('homevault-pwa-') && key !== CACHE_NAME)
             .map((key) => caches.delete(key))
         )
       )
