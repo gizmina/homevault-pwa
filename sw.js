@@ -1,5 +1,5 @@
 /* HomeVault PWA – Offline-First Service Worker (Zero CDN, Relative Subpath Ready) */
-const CACHE_NAME = 'homevault-pwa-v6.1.2';
+const CACHE_NAME = 'homevault-pwa-v6.1.3';
 
 const PRECACHE_URLS = [
   './',

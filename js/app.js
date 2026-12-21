@@ -664,6 +664,87 @@
     });
   }
 
+  /* --- Druckfertiges Notfallhandbuch (DIN A4) --- */
+  function printHandbookDetail(c) {
+    const title = String(c.title || '').trim();
+    const provider = String(c.provider_name || '').trim();
+    if (!title || title === provider) return '';
+    // Import-Titel "Anbieter (Zweck)" → nur den Zweck zeigen
+    if (provider && title.startsWith(`${provider} (`) && title.endsWith(')')) {
+      return title.slice(provider.length + 2, -1);
+    }
+    return title;
+  }
+
+  function renderPrintHandbook() {
+    const active = getAllContractsForCurrentProfile().filter((c) => isContractActiveForFixedCosts(c));
+    const sum = (list) => list.reduce((acc, c) => acc + (Number(c.monthly_equivalent) || 0), 0);
+    const expenses = active.filter((c) => (c.cost_type || 'expense') === 'expense');
+    const investments = active.filter((c) => c.cost_type === 'investment');
+    const cell = (value, cls = '') => (value ? `<span class="${cls}">${escapeHtml(value)}</span>` : '<span class="hv-ph-empty">–</span>');
+
+    const groups = [];
+    for (const cat of CATEGORIES) {
+      const items = active.filter((c) => c.category === cat);
+      if (items.length) groups.push([cat, items]);
+    }
+    const otherItems = active.filter((c) => !CATEGORIES.includes(c.category));
+    if (otherItems.length) groups.push(['Sonstiges', otherItems]);
+
+    const sections = groups.map(([cat, items]) => `
+      <section class="hv-ph-cat">
+        <h2>${escapeHtml(cat)} <span>${items.length} ${items.length === 1 ? 'Vertrag' : 'Verträge'} · ${formatEur(sum(items))}/Mt.</span></h2>
+        <table class="hv-ph-table">
+          <colgroup><col style="width:32%"><col style="width:17%"><col style="width:15%"><col style="width:19%"><col style="width:17%"></colgroup>
+          <thead><tr><th>Anbieter / Vertrag</th><th>Vertragsnummer</th><th>Kundennummer</th><th>Notfallkontakt</th><th class="hv-ph-num">Betrag</th></tr></thead>
+          <tbody>
+            ${items.map((c) => {
+              const detail = printHandbookDetail(c);
+              const cycleLabel = BILLING_CYCLE_LABELS[c.billing_cycle] || c.billing_cycle;
+              const docs = c.documents.length;
+              return `
+              <tr>
+                <td>
+                  <div class="hv-ph-name">${escapeHtml(c.provider_name)}</div>
+                  ${detail ? `<div class="hv-ph-detail">${escapeHtml(detail)}</div>` : ''}
+                  ${c.cost_type === 'investment' ? '<span class="hv-ph-tag">Investment / Sparplan</span>' : ''}
+                  ${docs ? `<div class="hv-ph-detail">${docs} PDF-${docs === 1 ? 'Beleg' : 'Belege'} in der App</div>` : ''}
+                </td>
+                <td>${cell(c.contract_number, 'hv-ph-mono')}</td>
+                <td>${cell(c.customer_number, 'hv-ph-mono')}</td>
+                <td>${cell(c.emergency_contact, 'hv-ph-emergency')}</td>
+                <td class="hv-ph-num">
+                  <div class="hv-ph-name">${c.is_variable ? 'ca. ' : ''}${formatEur(c.monthly_equivalent)}/Mt.</div>
+                  ${c.billing_cycle !== 'monthly' ? `<div class="hv-ph-detail">${formatEur(c.cost_amount)} ${escapeHtml(cycleLabel)}</div>` : ''}
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </section>`).join('');
+
+    $('printHandbook').innerHTML = `
+      <header class="hv-ph-head">
+        <div>
+          <img src="./assets/icon.svg" alt="HomeVault" />
+          <div class="hv-ph-title">Notfallhandbuch</div>
+          <div class="hv-ph-sub">HomeVault · Stand ${escapeHtml(new Date().toLocaleDateString('de-DE'))} · ${active.length} aktive Verträge</div>
+        </div>
+        <div class="hv-ph-kpis">
+          <div><div class="hv-ph-kpi-label">Fixkosten / Monat</div><div class="hv-ph-kpi-value">${formatEur(sum(expenses))}</div></div>
+          <div><div class="hv-ph-kpi-label">Investments / Monat</div><div class="hv-ph-kpi-value">${formatEur(sum(investments))}</div></div>
+        </div>
+      </header>
+      <div class="hv-ph-note">
+        <strong>Vertraulich:</strong> Dieses Dokument enthält Vertrags- und Kundennummern im Klartext. Sicher aufbewahren,
+        z. B. bei der Vorsorgevollmacht, und nur Vertrauenspersonen mitteilen, wo es liegt.
+      </div>
+      ${sections || '<p>Keine aktiven Verträge vorhanden.</p>'}
+      <footer class="hv-ph-foot">
+        Erstellt mit HomeVault. Belege (PDFs) und weitere Angaben finden Sie in der App auf diesem Gerät.
+      </footer>`;
+  }
+
   function renderContractCard(c) {
     const expired = isContractExpired(c);
     const dUntil = daysUntil(c.next_cancellation_deadline);
@@ -1303,6 +1384,12 @@
     $('btnEmergencyPrint').addEventListener('click', triggerEmergencyPrint);
     $('btnMobileEmergencyPrint').addEventListener('click', triggerEmergencyPrint);
     $('btnEmergencyBannerPrint').addEventListener('click', () => window.print());
+    window.addEventListener('beforeprint', () => {
+      if (!db) return;
+      renderPrintHandbook();
+      document.body.classList.add('hv-printing-handbook');
+    });
+    window.addEventListener('afterprint', () => document.body.classList.remove('hv-printing-handbook'));
 
     $('btnNewContractDesktop').addEventListener('click', () => openContractForm(null));
     $('btnNewContractMobile').addEventListener('click', () => openContractForm(null));

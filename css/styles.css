@@ -116,7 +116,166 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   opacity: 1;
 }
 
+/* Notfallhandbuch (Druck) */
+.hv-print-handbook {
+  display: none;
+}
+
 @media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm 16mm;
+  }
+  body.hv-printing-handbook > *:not(#printHandbook) {
+    display: none !important;
+  }
+  body.hv-printing-handbook #printHandbook {
+    display: block;
+  }
+  .hv-print-handbook {
+    font-size: 9.5pt;
+    line-height: 1.35;
+    color: #334155;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .hv-ph-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12mm;
+    padding-bottom: 4mm;
+    border-bottom: 2px solid #0369a1;
+  }
+  .hv-ph-head img {
+    height: 10mm;
+    width: auto;
+    display: block;
+    margin-bottom: 2.5mm;
+  }
+  .hv-ph-title {
+    font-size: 20pt;
+    font-weight: 700;
+    color: #0369a1;
+    line-height: 1.1;
+  }
+  .hv-ph-sub {
+    font-size: 9pt;
+    color: #64748b;
+    margin-top: 1mm;
+  }
+  .hv-ph-kpis {
+    display: flex;
+    gap: 6mm;
+    text-align: right;
+  }
+  .hv-ph-kpi-label {
+    font-size: 7.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+  }
+  .hv-ph-kpi-value {
+    font-size: 12pt;
+    font-weight: 700;
+    color: #0369a1;
+  }
+  .hv-ph-note {
+    margin: 4mm 0 5mm;
+    padding: 2.5mm 3.5mm;
+    border-left: 3px solid #C53030;
+    background: #FFF5F5;
+    font-size: 8.5pt;
+  }
+  .hv-ph-cat {
+    break-inside: auto;
+    margin-top: 5mm;
+  }
+  .hv-ph-cat h2 {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 11.5pt;
+    font-weight: 700;
+    color: #0369a1;
+    padding: 1.5mm 0;
+    border-bottom: 1px solid #bae6fd;
+    break-after: avoid;
+  }
+  .hv-ph-cat h2 span {
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .hv-ph-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .hv-ph-table thead {
+    display: table-header-group;
+  }
+  .hv-ph-table th {
+    text-align: left;
+    font-size: 7pt;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    padding: 1.5mm 2mm 1mm 0;
+  }
+  .hv-ph-table td {
+    vertical-align: top;
+    padding: 1.8mm 2mm 1.8mm 0;
+    border-bottom: 1px solid #e2e8f0;
+    overflow-wrap: anywhere;
+  }
+  .hv-ph-table tr {
+    break-inside: avoid;
+  }
+  .hv-ph-table .hv-ph-num {
+    text-align: right;
+    padding-right: 0;
+  }
+  .hv-ph-num .hv-ph-name {
+    white-space: nowrap;
+  }
+  .hv-ph-name {
+    font-weight: 700;
+    color: #334155;
+  }
+  .hv-ph-detail {
+    font-size: 8pt;
+    color: #64748b;
+  }
+  .hv-ph-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 8.5pt;
+  }
+  .hv-ph-emergency {
+    color: #9B2C2C;
+    font-weight: 600;
+  }
+  .hv-ph-tag {
+    display: inline-block;
+    margin-top: 0.5mm;
+    padding: 0 1.5mm;
+    border-radius: 1mm;
+    font-size: 7pt;
+    font-weight: 600;
+    background: #E6F4EA;
+    color: #1E6B3A;
+  }
+  .hv-ph-empty {
+    color: #cbd5e1;
+  }
+  .hv-ph-foot {
+    margin-top: 6mm;
+    padding-top: 2mm;
+    border-top: 1px solid #e2e8f0;
+    font-size: 7.5pt;
+    color: #64748b;
+  }
   .no-print {
     display: none !important;
   }
